@@ -6,7 +6,7 @@ from streamlit_autorefresh import st_autorefresh
 from dhan_oi import DhanOIClient, DhanAPIError
 from oi_engine import normalize_chain, add_observed_changes, analyse_oi, build_levels, detailed_oi_tables
 
-st.set_page_config(page_title="Market Pulse | NIFTY Direction & Levels", page_icon="📊", layout="wide")
+st.set_page_config(page_title="Market Pulse | India Markets", page_icon="📊", layout="wide")
 st.markdown("""
 <style>
 .block-container{max-width:1450px;padding-top:1.1rem}
@@ -16,7 +16,7 @@ st.markdown("""
 .mp-sub{font-size:13px;color:#aac0d1}
 </style>
 """, unsafe_allow_html=True)
-st.markdown('<div class="mp-hero"><div class="mp-title">📊 Market Pulse · NIFTY 50</div><div class="mp-sub">Weekly options OI + index price action · Direction and levels only · 60-second refresh</div></div>', unsafe_allow_html=True)
+st.markdown('<div class="mp-hero"><div class="mp-title">📊 Market Pulse</div><div class="mp-sub">Indian markets · OI, price action and trade levels</div></div>', unsafe_allow_html=True)
 
 def candles_frame(payload):
     required = ["timestamp", "open", "high", "low", "close"]
@@ -32,7 +32,9 @@ def candles_frame(payload):
 def analyse_price(frame):
     d = frame.copy()
     d["ema20"] = d.close.ewm(span=20, adjust=False).mean()
-    d["ema50"] = d.close.ewm(span=50, adjust=False).mean()\n    d["swing_high"] = d.high.rolling(30, min_periods=10).max().shift(1)\n    d["swing_low"] = d.low.rolling(30, min_periods=10).min().shift(1)
+    d["ema50"] = d.close.ewm(span=50, adjust=False).mean()
+    d["swing_high"] = d.high.rolling(30, min_periods=10).max().shift(1)
+    d["swing_low"] = d.low.rolling(30, min_periods=10).min().shift(1)
     d["swing_high"] = d.high.rolling(30, min_periods=10).max().shift(1)
     d["swing_low"] = d.low.rolling(30, min_periods=10).min().shift(1)
     last = d.iloc[-1]
@@ -45,6 +47,9 @@ def analyse_price(frame):
     return d, bias
 
 with st.sidebar:
+    st.header("Market section")
+    section = st.radio("Choose market", ["1. NIFTY 50 Options", "2. MCX Futures", "3. NSE Stocks"], index=0)
+    st.divider()
     st.header("Dhan connection")
     try:
         default_id = st.secrets.get("DHAN_CLIENT_ID", "")
@@ -56,6 +61,13 @@ with st.sidebar:
     st.divider()
     st.caption("NIFTY 50 · nearest weekly expiry · 1-minute price data · 60-second refresh")
     refresh_now = st.button("↻ Refresh analysis now", type="primary", use_container_width=True)
+
+if section != "1. NIFTY 50 Options":
+    if section == "2. MCX Futures":
+        st.info("MCX Futures is the second section. Its instrument selection, futures data, OI and swing-analysis engine will be added after NIFTY 50 Options is verified.")
+    else:
+        st.info("NSE Stocks is the third section and will be added after MCX Futures.")
+    st.stop()
 
 st_autorefresh(interval=60_000, key="nifty_direction_levels_refresh")
 if not client_id or not access_token:
@@ -91,7 +103,8 @@ try:
     analysed = add_observed_changes(chain, previous)
     st.session_state[chain_key] = chain[["strike", "ce_oi", "pe_oi"]].copy()
     oi = analyse_oi(analysed, spot)
-    oi_levels = build_levels(analysed, spot, width=5)\n    oi_detail = detailed_oi_tables(analysed, spot)
+    oi_levels = build_levels(analysed, spot, width=5)
+    oi_detail = detailed_oi_tables(analysed, spot)
 
     if oi["direction"] == "Bullish" and price_bias == "Bullish":
         direction = "BULLISH"
@@ -139,7 +152,21 @@ try:
     q.metric("Previous 30-minute low", format(price_last.swing_low, ",.2f") if pd.notna(price_last.swing_low) else "N/A")
     st.caption("Price levels use the previous 30 one-minute bars, excluding the current bar. These are reference levels, not guaranteed turning points.")
 
-    st.subheader("Complete 360° OI analysis")\n    st.dataframe(oi_detail["chain"], use_container_width=True, hide_index=True)\n    col1, col2 = st.columns(2)\n    with col1:\n        st.markdown("**Call OI concentration and additions**")\n        st.dataframe(oi_detail["call_concentration"][["strike","ce_oi","ce_day_oi_change","ce_volume","ce_iv"]], use_container_width=True, hide_index=True)\n        st.dataframe(oi_detail["call_additions"][["strike","ce_oi","ce_day_oi_change"]], use_container_width=True, hide_index=True)\n        st.dataframe(oi_detail["call_unwinding"][["strike","ce_oi","ce_day_oi_change"]], use_container_width=True, hide_index=True)\n    with col2:\n        st.markdown("**Put OI concentration and additions**")\n        st.dataframe(oi_detail["put_concentration"][["strike","pe_oi","pe_day_oi_change","pe_volume","pe_iv"]], use_container_width=True, hide_index=True)\n        st.dataframe(oi_detail["put_additions"][["strike","pe_oi","pe_day_oi_change"]], use_container_width=True, hide_index=True)\n        st.dataframe(oi_detail["put_unwinding"][["strike","pe_oi","pe_day_oi_change"]], use_container_width=True, hide_index=True)\n\n    st.subheader("OI confirmation")
+    st.subheader("Complete 360° OI analysis")
+    st.dataframe(oi_detail["chain"], use_container_width=True, hide_index=True)
+    col1, col2 = st.columns(2)
+    with col1:
+        st.markdown("**Call OI concentration and additions**")
+        st.dataframe(oi_detail["call_concentration"][["strike","ce_oi","ce_day_oi_change","ce_volume","ce_iv"]], use_container_width=True, hide_index=True)
+        st.dataframe(oi_detail["call_additions"][["strike","ce_oi","ce_day_oi_change"]], use_container_width=True, hide_index=True)
+        st.dataframe(oi_detail["call_unwinding"][["strike","ce_oi","ce_day_oi_change"]], use_container_width=True, hide_index=True)
+    with col2:
+        st.markdown("**Put OI concentration and additions**")
+        st.dataframe(oi_detail["put_concentration"][["strike","pe_oi","pe_day_oi_change","pe_volume","pe_iv"]], use_container_width=True, hide_index=True)
+        st.dataframe(oi_detail["put_additions"][["strike","pe_oi","pe_day_oi_change"]], use_container_width=True, hide_index=True)
+        st.dataframe(oi_detail["put_unwinding"][["strike","pe_oi","pe_day_oi_change"]], use_container_width=True, hide_index=True)
+
+    st.subheader("OI confirmation")
     x, y, z = st.columns(3)
     x.metric("Total CE OI", format(oi["ce_total_oi"], ",.0f"), format(oi["ce_day_change"], "+,.0f") + " vs previous OI")
     y.metric("Total PE OI", format(oi["pe_total_oi"], ",.0f"), format(oi["pe_day_change"], "+,.0f") + " vs previous OI")
