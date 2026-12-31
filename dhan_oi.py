@@ -75,3 +75,22 @@ class DhanOIClient:
         if not isinstance(data, dict) or not isinstance(data.get("oc"), dict):
             raise DhanAPIError(f"Unexpected option-chain response shape: {body}")
         return data
+
+    def nifty_intraday(self, interval: str = "5", lookback_days: int = 5) -> dict:
+        """Fetch NIFTY 50 index candles for price-action context."""
+        from datetime import date, timedelta
+        end_date = date.today()
+        start_date = end_date - timedelta(days=lookback_days)
+        result = self._post(
+            "charts/intraday",
+            {
+                "securityId": str(NIFTY_SECURITY_ID),
+                "exchangeSegment": UNDERLYING_SEGMENT,
+                "instrument": "INDEX",
+                "interval": str(interval),
+                "oi": False,
+                "fromDate": start_date.isoformat(),
+                "toDate": end_date.isoformat(),
+            },
+        )
+        return result.get("data") or {}
