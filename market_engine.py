@@ -41,6 +41,7 @@ def _pivot_candidates(d: pd.DataFrame):
     p += [(pp, "Pivot"), (2*pp-float(last.low), "R1"), (2*pp-float(last.high), "S1"),
           (pp+rng, "R2"), (pp-rng, "S2")]
     # VWAP is a dynamic reference, not a guaranteed support/resistance.
+    last = d.iloc[-1]
     if pd.notna(last.get("vwap")):
         p.append((float(last.vwap), "VWAP"))
     return p
