@@ -48,8 +48,16 @@ with st.sidebar:
     asset_class=st.selectbox("Market",["Index","NSE Stock","NSE Futures","MCX Futures","BSE Stock"])
     segment={"Index":"IDX_I","NSE Stock":"NSE_EQ","NSE Futures":"NSE_FNO","MCX Futures":"MCX_COMM","BSE Stock":"BSE_EQ"}[asset_class]
     defaults={"Index":"INDEX","NSE Stock":"EQUITY","NSE Futures":"FUTIDX","MCX Futures":"FUTCOM","BSE Stock":"EQUITY"}
-    instrument=st.selectbox("Dhan instrument type",["INDEX","EQUITY","FUTIDX","FUTSTK","FUTCOM","OPTIDX","OPTSTK"],index=["INDEX","EQUITY","FUTIDX","FUTSTK","FUTCOM","OPTIDX","OPTSTK"].index(defaults[asset_class]))
-    security_id=st.text_input("Dhan Security ID",value="13" if asset_class=="Index" else "",help="Use the current Dhan security master; futures IDs change with expiry.")
+    mcx_commodity=""
+    contract_label=""
+    if asset_class=="MCX Futures":
+        mcx_commodity=st.selectbox("MCX commodity",["GOLD","GOLD MINI","SILVER","SILVER MINI","CRUDEOIL","CRUDEOIL MINI","NATURALGAS","COPPER","ZINC","ALUMINIUM","LEAD","NICKEL"])
+        contract_label=st.text_input("Contract / expiry label (optional)",placeholder="e.g. GOLD near-month expiry")
+        instrument="FUTCOM"
+        st.caption("MCX segment and FUTCOM instrument type are selected automatically.")
+    else:
+        instrument=st.selectbox("Dhan instrument type",["INDEX","EQUITY","FUTIDX","FUTSTK","FUTCOM","OPTIDX","OPTSTK"],index=["INDEX","EQUITY","FUTIDX","FUTSTK","FUTCOM","OPTIDX","OPTSTK"].index(defaults[asset_class]))
+    security_id=st.text_input("Dhan Security ID",value="13" if asset_class=="Index" else "",help="Enter the exact current contract Security ID from Dhan security master. MCX contract IDs change with expiry; commodity name alone is not a valid ID.")
     interval=st.selectbox("Candle timeframe (minutes)",[1,5,15,25,60],index=2)
     days=st.slider("Lookback (calendar days)",2,90,15)
     auto_refresh=st.selectbox("Auto-refresh",["Off","15 seconds","30 seconds","1 minute","5 minutes"],index=3)
@@ -70,7 +78,7 @@ if not security_id.strip():
 
 try:
     client=DhanClient(client_id,token)
-    key=f"{segment}:{security_id}:{instrument}:{interval}:{days}:{include_oi}"
+    key=f"{segment}:{security_id}:{instrument}:{mcx_commodity}:{contract_label}:{interval}:{days}:{include_oi}"
     should_fetch=refresh_now or auto_refresh!="Off" or key not in st.session_state
     if should_fetch:
         with st.spinner("Fetching latest Dhan candles and quote; recalculating levels…"):
@@ -99,6 +107,10 @@ try:
     c.metric("Open interest",f"{float(oi_now):,.0f}" if oi_now is not None else (f"{float(last.oi):,.0f}" if "oi" in d and pd.notna(last.get("oi")) else "N/A"))
     e.metric("RSI (14)",f"{last.rsi:.1f}" if pd.notna(last.rsi) else "N/A")
     f.metric("ATR (14)",f"{last.atr:,.2f}" if pd.notna(last.atr) else "N/A")
+    instrument_title = f"{mcx_commodity} FUTURES" if asset_class=="MCX Futures" else asset_class
+    if contract_label:
+        instrument_title += f" · {contract_label}"
+    st.subheader(instrument_title)
     st.caption(f"Data fetched: {cached['fetched_at']:%d %b %Y, %H:%M:%S} • Refresh fetches new candles and recalculates all levels.")
 
     # Descriptive market regime; this is context, not a predictive signal.
@@ -177,8 +189,12 @@ try:
         st.subheader("Futures price / OI interpretation")
         st.info(futures_positioning(d))
         st.subheader("Options contract selector")
-        st.warning("Exact CE/PE contract recommendations are not enabled yet. This build does not have live strike-wise option-chain data, IV, Greeks, expiry liquidity or bid/ask analysis, so it will not invent an option contract.")
-        st.caption("Next integration: Dhan option-chain feed → expiry and strike scan → liquidity/IV/Greeks filters → conditional premium entry, stop and target.")
+        if asset_class=="MCX Futures":
+            st.warning("MCX options are not selected from this futures screen. Exact MCX option recommendations require live MCX option-chain contracts, strike-wise OI, IV, Greeks and bid/ask liquidity.")
+            st.caption("This MCX view analyses the selected FUTCOM futures contract. It does not substitute a futures signal for an options-buy recommendation.")
+        else:
+            st.warning("Exact CE/PE contract recommendations are not enabled yet. This build does not have live strike-wise option-chain data, IV, Greeks, expiry liquidity or bid/ask analysis, so it will not invent an option contract.")
+            st.caption("Next integration: Dhan option-chain feed → expiry and strike scan → liquidity/IV/Greeks filters → conditional premium entry, stop and target.")
         if "oi" in d and d.oi.notna().any():
             figoi=go.Figure(go.Scatter(x=d.index,y=d.oi,name="Open Interest",mode="lines"))
             figoi.update_layout(template="plotly_dark",height=350)
