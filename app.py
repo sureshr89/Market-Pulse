@@ -33,8 +33,8 @@ def analyse_price(frame):
     d = frame.copy()
     d["ema20"] = d.close.ewm(span=20, adjust=False).mean()
     d["ema50"] = d.close.ewm(span=50, adjust=False).mean()
-    d["swing_high"] = d.high.rolling(20, min_periods=5).max().shift(1)
-    d["swing_low"] = d.low.rolling(20, min_periods=5).min().shift(1)
+    d["swing_high"] = d.high.rolling(30, min_periods=10).max().shift(1)
+    d["swing_low"] = d.low.rolling(30, min_periods=10).min().shift(1)
     last = d.iloc[-1]
     if last.close > last.ema20 > last.ema50:
         bias = "Bullish"
@@ -54,7 +54,7 @@ with st.sidebar:
     client_id = st.text_input("Dhan Client ID", value=default_id)
     access_token = st.text_input("Dhan Access Token", value=default_token, type="password")
     st.divider()
-    st.caption("NIFTY 50 · nearest weekly expiry · 5-minute price data · 60-second refresh")
+    st.caption("NIFTY 50 · nearest weekly expiry · 1-minute price data · 60-second refresh")
     refresh_now = st.button("↻ Refresh analysis now", type="primary", use_container_width=True)
 
 st_autorefresh(interval=60_000, key="nifty_direction_levels_refresh")
@@ -76,7 +76,7 @@ try:
     expiry = expiries[0]
     with st.spinner("Reading option-chain OI and NIFTY price data…"):
         chain_data = client.option_chain(expiry)
-        candle_payload = client.nifty_intraday(interval="5", lookback_days=5)
+        candle_payload = client.nifty_intraday(interval="1", lookback_days=5)
     chain = normalize_chain(chain_data)
     spot = float(chain_data.get("last_price") or 0)
     if spot <= 0:
@@ -114,7 +114,7 @@ try:
     d.metric("Max pain", format(oi["max_pain"], ",.0f") if oi["max_pain"] is not None else "N/A")
     st.subheader("Market direction")
     st.write(explanation)
-    st.caption("OI view: " + oi["direction"] + " · Price-action view: " + price_bias + " · Price is checked against EMA 20 and EMA 50 on 5-minute candles.")
+    st.caption("OI view: " + oi["direction"] + " · Price-action view: " + price_bias + " · Price is checked against EMA 20 and EMA 50 on 1-minute candles.")
 
     st.subheader("Key trade levels")
     support_candidates = [x for x in oi_levels if x["type"] == "Support candidate"]
@@ -135,9 +135,9 @@ try:
 
     st.subheader("Price-action levels")
     p, q = st.columns(2)
-    p.metric("Previous 20-bar high", format(price_last.swing_high, ",.2f") if pd.notna(price_last.swing_high) else "N/A")
-    q.metric("Previous 20-bar low", format(price_last.swing_low, ",.2f") if pd.notna(price_last.swing_low) else "N/A")
-    st.caption("Price levels use the previous 20 five-minute bars, excluding the current bar. These are reference levels, not guaranteed turning points.")
+    p.metric("Previous 30-minute high", format(price_last.swing_high, ",.2f") if pd.notna(price_last.swing_high) else "N/A")
+    q.metric("Previous 30-minute low", format(price_last.swing_low, ",.2f") if pd.notna(price_last.swing_low) else "N/A")
+    st.caption("Price levels use the previous 30 one-minute bars, excluding the current bar. These are reference levels, not guaranteed turning points.")
 
     st.subheader("OI confirmation")
     x, y, z = st.columns(3)
