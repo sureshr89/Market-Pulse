@@ -4,7 +4,7 @@ from datetime import date, datetime
 from streamlit_autorefresh import st_autorefresh
 
 from dhan_oi import DhanOIClient, DhanAPIError
-from oi_engine import normalize_chain, add_observed_changes, analyse_oi, build_levels
+from oi_engine import normalize_chain, add_observed_changes, analyse_oi, build_levels, detailed_oi_tables
 
 st.set_page_config(page_title="Market Pulse | NIFTY Direction & Levels", page_icon="📊", layout="wide")
 st.markdown("""
@@ -91,7 +91,7 @@ try:
     analysed = add_observed_changes(chain, previous)
     st.session_state[chain_key] = chain[["strike", "ce_oi", "pe_oi"]].copy()
     oi = analyse_oi(analysed, spot)
-    oi_levels = build_levels(analysed, spot, width=5)
+    oi_levels = build_levels(analysed, spot, width=5)\n    oi_detail = detailed_oi_tables(analysed, spot)
 
     if oi["direction"] == "Bullish" and price_bias == "Bullish":
         direction = "BULLISH"
@@ -139,7 +139,7 @@ try:
     q.metric("Previous 30-minute low", format(price_last.swing_low, ",.2f") if pd.notna(price_last.swing_low) else "N/A")
     st.caption("Price levels use the previous 30 one-minute bars, excluding the current bar. These are reference levels, not guaranteed turning points.")
 
-    st.subheader("OI confirmation")
+    st.subheader("Complete 360° OI analysis")\n    st.dataframe(oi_detail["chain"], use_container_width=True, hide_index=True)\n    col1, col2 = st.columns(2)\n    with col1:\n        st.markdown("**Call OI concentration and additions**")\n        st.dataframe(oi_detail["call_concentration"][["strike","ce_oi","ce_day_oi_change","ce_volume","ce_iv"]], use_container_width=True, hide_index=True)\n        st.dataframe(oi_detail["call_additions"][["strike","ce_oi","ce_day_oi_change"]], use_container_width=True, hide_index=True)\n        st.dataframe(oi_detail["call_unwinding"][["strike","ce_oi","ce_day_oi_change"]], use_container_width=True, hide_index=True)\n    with col2:\n        st.markdown("**Put OI concentration and additions**")\n        st.dataframe(oi_detail["put_concentration"][["strike","pe_oi","pe_day_oi_change","pe_volume","pe_iv"]], use_container_width=True, hide_index=True)\n        st.dataframe(oi_detail["put_additions"][["strike","pe_oi","pe_day_oi_change"]], use_container_width=True, hide_index=True)\n        st.dataframe(oi_detail["put_unwinding"][["strike","pe_oi","pe_day_oi_change"]], use_container_width=True, hide_index=True)\n\n    st.subheader("OI confirmation")
     x, y, z = st.columns(3)
     x.metric("Total CE OI", format(oi["ce_total_oi"], ",.0f"), format(oi["ce_day_change"], "+,.0f") + " vs previous OI")
     y.metric("Total PE OI", format(oi["pe_total_oi"], ",.0f"), format(oi["pe_day_change"], "+,.0f") + " vs previous OI")
