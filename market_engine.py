@@ -122,6 +122,10 @@ def trade_playbook(d: pd.DataFrame, zones: pd.DataFrame, price: float):
     atr=float(last.atr) if pd.notna(last.atr) else price*.005
     atr=max(atr,price*.0005)
     support,resistance=nearest_levels(zones,price)
+    lower_levels=zones[(zones.side=="Support") & (zones.zone_high < price)].sort_values("distance_atr")
+    upper_levels=zones[(zones.side=="Resistance") & (zones.zone_low >= price)].sort_values("distance_atr")
+    next_support=lower_levels.iloc[1].to_dict() if len(lower_levels)>1 else None
+    next_resistance=upper_levels.iloc[1].to_dict() if len(upper_levels)>1 else None
     ema20=float(last.ema_20) if pd.notna(last.ema_20) else price
     ema50=float(last.ema_50) if pd.notna(last.ema_50) else price
     rsi=float(last.rsi) if pd.notna(last.rsi) else 50
@@ -148,7 +152,7 @@ def trade_playbook(d: pd.DataFrame, zones: pd.DataFrame, price: float):
             "trigger":f"Only consider after a completed candle closes below {entry_low-buffer:,.2f}, ideally with volume above 1.2× its 20-bar average.",
             "entry":f"Breakdown close below {entry_low-buffer:,.2f}, or a failed retest from underneath.",
             "stop":f"Above {entry_high+buffer:,.2f}.",
-            "target":"Next lower support is not available in the current calculated zones; do not assume a target.",
+            "target":f"Next lower support: {next_support['zone_high']:,.2f}" if next_support else "No second lower support is available in the loaded sample; do not assume a target.",
             "status":"Needs downside confirmation",
             "side":"SELL"
         })
@@ -160,7 +164,7 @@ def trade_playbook(d: pd.DataFrame, zones: pd.DataFrame, price: float):
             "trigger":f"Only consider after a completed candle closes above {entry_high+buffer:,.2f}; prefer volume expansion and price holding above the zone on retest.",
             "entry":f"Close above {entry_high+buffer:,.2f}, or successful retest from above.",
             "stop":f"Below {entry_low-buffer:,.2f}.",
-            "target":"Next higher resistance is not available in the current calculated zones; trail with ATR rather than inventing a target.",
+            "target":f"Next higher resistance: {next_resistance['zone_low']:,.2f}" if next_resistance else "No second higher resistance is available in the loaded sample; trail with ATR rather than inventing a target.",
             "status":"Trend-aligned" if trend=="Bullish" else "Needs trend confirmation",
             "side":"BUY"
         })
