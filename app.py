@@ -36,7 +36,7 @@ with st.sidebar:
     security_id=st.text_input("Dhan Security ID",value="13" if asset_class=="Index" else "",help="Use the current Dhan security master; futures IDs change with expiry.")
     interval=st.selectbox("Candle timeframe (minutes)",[1,5,15,25,60],index=2)
     days=st.slider("Lookback (calendar days)",2,90,15)
-    auto_refresh=st.selectbox("Auto-refresh",["Off","15 seconds","30 seconds","1 minute","5 minutes"])
+    auto_refresh=st.selectbox("Auto-refresh",["Off","15 seconds","30 seconds","1 minute","5 minutes"],index=3)
     include_oi=st.checkbox("Request OI candles",value=asset_class in ["NSE Futures","MCX Futures"])
     refresh_now=st.button("↻ REFRESH DATA & LEVELS",type="primary",use_container_width=True)
 
