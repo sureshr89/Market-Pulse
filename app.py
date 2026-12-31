@@ -89,7 +89,7 @@ with st.sidebar:
     client_id = st.text_input("Dhan Client ID", value=default_id)
     access_token = st.text_input("Dhan Access Token", value=default_token, type="password")
     st.divider()
-    st.caption("NIFTY 50 · nearest weekly expiry · 1-minute price data · 60-second refresh")
+    st.caption("NIFTY 50 · nearest weekly expiry · 5-minute price data · 90-second refresh")
     refresh_now = st.button("↻ Refresh analysis now", type="primary", use_container_width=True)
 
 if section != "1. NIFTY 50 Options":
@@ -126,7 +126,7 @@ try:
         with st.spinner("Reading option-chain OI and NIFTY price data…"):
             try:
                 fresh_chain = client.option_chain(expiry)
-                fresh_candles = client.nifty_intraday(interval="1", lookback_days=5)
+                fresh_candles = client.nifty_intraday(interval="5", lookback_days=5)
                 cached = (fresh_chain, fresh_candles)
                 st.session_state[data_key] = cached
                 st.session_state[fetched_at_key] = datetime.now()
@@ -174,7 +174,7 @@ try:
     d.metric("Max pain", format(oi["max_pain"], ",.0f") if oi["max_pain"] is not None else "N/A")
     st.subheader("Market direction")
     st.write(explanation)
-    st.caption("OI view: " + oi["direction"] + " · Price-action view: " + price_bias + " · Price is checked against EMA 20 and EMA 50 on 1-minute candles.")
+    st.caption("OI view: " + oi["direction"] + " · Price-action view: " + price_bias + " · Price is checked against EMA 20 and EMA 50 on 5-minute candles.")
 
     st.subheader("Key trade levels")
     support_candidates = [x for x in oi_levels if x["type"] == "Support candidate"]
@@ -195,9 +195,9 @@ try:
 
     st.subheader("Price-action levels")
     p, q = st.columns(2)
-    p.metric("Previous 30-minute high", format(price_last.swing_high, ",.2f") if pd.notna(price_last.swing_high) else "N/A")
-    q.metric("Previous 30-minute low", format(price_last.swing_low, ",.2f") if pd.notna(price_last.swing_low) else "N/A")
-    st.caption("Price levels use the previous 30 one-minute bars, excluding the current bar. These are reference levels, not guaranteed turning points.")
+    p.metric("Previous 30-bar high (5-minute candles)", format(price_last.swing_high, ",.2f") if pd.notna(price_last.swing_high) else "N/A")
+    q.metric("Previous 30-bar low (5-minute candles)", format(price_last.swing_low, ",.2f") if pd.notna(price_last.swing_low) else "N/A")
+    st.caption("Price levels use the previous 30 five-minute bars, excluding the current bar. These are reference levels, not guaranteed turning points.")
 
     st.subheader("Complete 360° OI analysis")
     st.dataframe(oi_detail["chain"], use_container_width=True, hide_index=True)
