@@ -176,22 +176,22 @@ try:
     st.write(explanation)
     st.caption("OI view: " + oi["direction"] + " · Price-action view: " + price_bias + " · Price is checked against EMA 20 and EMA 50 on 5-minute candles.")
 
-    st.subheader("Key trade levels")
     support_candidates = [x for x in oi_levels if x["type"] == "Support candidate"]
     resistance_candidates = [x for x in oi_levels if x["type"] == "Resistance candidate"]
-    left, right = st.columns(2)
-    with left:
-        st.markdown("**Support candidates · PE OI below spot**")
-        if support_candidates:
-            st.dataframe(pd.DataFrame(support_candidates).rename(columns={"strike":"Level","oi":"PE OI","change":"Day OI change"})[["Level","PE OI","Day OI change"]], use_container_width=True, hide_index=True)
-        else:
-            st.info("No nearby PE support candidate.")
-    with right:
-        st.markdown("**Resistance candidates · CE OI above spot**")
-        if resistance_candidates:
-            st.dataframe(pd.DataFrame(resistance_candidates).rename(columns={"strike":"Level","oi":"CE OI","change":"Day OI change"})[["Level","CE OI","Day OI change"]], use_container_width=True, hide_index=True)
-        else:
-            st.info("No nearby CE resistance candidate.")
+    with st.expander("Key trade levels · support and resistance", expanded=False):
+        left, right = st.columns(2)
+        with left:
+            st.markdown("**Support candidates · PE OI below spot**")
+            if support_candidates:
+                st.dataframe(pd.DataFrame(support_candidates).rename(columns={"strike":"Level","oi":"PE OI","change":"Day OI change"})[["Level","PE OI","Day OI change"]], use_container_width=True, hide_index=True)
+            else:
+                st.info("No nearby PE support candidate.")
+        with right:
+            st.markdown("**Resistance candidates · CE OI above spot**")
+            if resistance_candidates:
+                st.dataframe(pd.DataFrame(resistance_candidates).rename(columns={"strike":"Level","oi":"CE OI","change":"Day OI change"})[["Level","CE OI","Day OI change"]], use_container_width=True, hide_index=True)
+            else:
+                st.info("No nearby CE resistance candidate.")
 
     st.subheader("Price-action levels")
     p, q = st.columns(2)
@@ -199,19 +199,19 @@ try:
     q.metric("Previous 30-bar low (5-minute candles)", format(price_last.swing_low, ",.2f") if pd.notna(price_last.swing_low) else "N/A")
     st.caption("Price levels use the previous 30 five-minute bars, excluding the current bar. These are reference levels, not guaranteed turning points.")
 
-    st.subheader("Complete 360° OI analysis")
-    st.dataframe(oi_detail["chain"], use_container_width=True, hide_index=True)
-    col1, col2 = st.columns(2)
-    with col1:
-        st.markdown("**Call OI concentration and additions**")
-        st.dataframe(oi_detail["call_concentration"][["strike","ce_oi","ce_day_oi_change","ce_volume","ce_iv"]], use_container_width=True, hide_index=True)
-        st.dataframe(oi_detail["call_additions"][["strike","ce_oi","ce_day_oi_change"]], use_container_width=True, hide_index=True)
-        st.dataframe(oi_detail["call_unwinding"][["strike","ce_oi","ce_day_oi_change"]], use_container_width=True, hide_index=True)
-    with col2:
-        st.markdown("**Put OI concentration and additions**")
-        st.dataframe(oi_detail["put_concentration"][["strike","pe_oi","pe_day_oi_change","pe_volume","pe_iv"]], use_container_width=True, hide_index=True)
-        st.dataframe(oi_detail["put_additions"][["strike","pe_oi","pe_day_oi_change"]], use_container_width=True, hide_index=True)
-        st.dataframe(oi_detail["put_unwinding"][["strike","pe_oi","pe_day_oi_change"]], use_container_width=True, hide_index=True)
+    with st.expander("Complete 360° OI analysis · option chain, concentration, additions and unwinding", expanded=False):
+        st.dataframe(oi_detail["chain"], use_container_width=True, hide_index=True)
+        col1, col2 = st.columns(2)
+        with col1:
+            st.markdown("**Call OI concentration and additions**")
+            st.dataframe(oi_detail["call_concentration"][["strike","ce_oi","ce_day_oi_change","ce_volume","ce_iv"]], use_container_width=True, hide_index=True)
+            st.dataframe(oi_detail["call_additions"][["strike","ce_oi","ce_day_oi_change"]], use_container_width=True, hide_index=True)
+            st.dataframe(oi_detail["call_unwinding"][["strike","ce_oi","ce_day_oi_change"]], use_container_width=True, hide_index=True)
+        with col2:
+            st.markdown("**Put OI concentration and additions**")
+            st.dataframe(oi_detail["put_concentration"][["strike","pe_oi","pe_day_oi_change","pe_volume","pe_iv"]], use_container_width=True, hide_index=True)
+            st.dataframe(oi_detail["put_additions"][["strike","pe_oi","pe_day_oi_change"]], use_container_width=True, hide_index=True)
+            st.dataframe(oi_detail["put_unwinding"][["strike","pe_oi","pe_day_oi_change"]], use_container_width=True, hide_index=True)
 
     st.subheader("OI confirmation")
     x, y, z = st.columns(3)
