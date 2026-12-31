@@ -57,12 +57,12 @@ def _pivot_candidates(d):
         points.append((float(last.vwap),"Session VWAP"))
     return points
 
-def confluence_zones(frame: pd.DataFrame, max_zones: int = 12) -> pd.DataFrame:
+def confluence_zones(frame: pd.DataFrame, max_zones: int = 12, current_price: float = None) -> pd.DataFrame:
     columns = ["zone_low","zone_high","mid","score","sources","side","distance_atr"]
     if len(frame) < 10:
         return pd.DataFrame(columns=columns)
     d = enrich(frame)
-    px = float(d.close.iloc[-1])
+    px = float(current_price) if current_price is not None else float(d.close.iloc[-1])
     atr = float(d.atr.iloc[-1]) if pd.notna(d.atr.iloc[-1]) else px*.005
     atr = max(atr, px*0.0001)
     tolerance = max(atr*.20, px*.0004)
