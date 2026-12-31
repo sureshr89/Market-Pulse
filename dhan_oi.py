@@ -93,4 +93,8 @@ class DhanOIClient:
                 "toDate": end_date.isoformat(),
             },
         )
-        return result.get("data") or {}
+        # Dhan may return chart arrays at the response root or under "data".
+        data = result.get("data")
+        if isinstance(data, dict) and any(k in data for k in ("timestamp", "start_time")):
+            return data
+        return result
