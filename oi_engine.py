@@ -167,3 +167,26 @@ def build_levels(df: pd.DataFrame, spot: float, width: int = 3) -> list[dict]:
             chosen.append(item)
             used.add(key)
     return chosen[:width * 2]
+
+
+
+def detailed_oi_tables(df: pd.DataFrame, spot: float) -> dict:
+    """Return strike-wise OI tables and positioning/buildup summaries."""
+    out = df.copy()
+    out["ce_oi_change_pct"] = out.apply(
+        lambda r: (r.ce_day_oi_change / r.ce_prev_oi * 100) if r.ce_prev_oi else float("nan"), axis=1
+    )
+    out["pe_oi_change_pct"] = out.apply(
+        lambda r: (r.pe_day_oi_change / r.pe_prev_oi * 100) if r.pe_prev_oi else float("nan"), axis=1
+    )
+    calls = out[out.strike >= spot].nlargest(8, "ce_oi")
+    puts = out[out.strike <= spot].nlargest(8, "pe_oi")
+    call_add = out[out.ce_day_oi_change > 0].nlargest(8, "ce_day_oi_change")
+    put_add = out[out.pe_day_oi_change > 0].nlargest(8, "pe_day_oi_change")
+    call_unwind = out[out.ce_day_oi_change < 0].nsmallest(8, "ce_day_oi_change")
+    put_unwind = out[out.pe_day_oi_change < 0].nsmallest(8, "pe_day_oi_change")
+    return {
+        "chain": out, "call_concentration": calls, "put_concentration": puts,
+        "call_additions": call_add, "put_additions": put_add,
+        "call_unwinding": call_unwind, "put_unwinding": put_unwind,
+    }
