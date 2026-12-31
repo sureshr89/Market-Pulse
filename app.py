@@ -69,7 +69,7 @@ if section != "1. NIFTY 50 Options":
         st.info("NSE Stocks is the third section and will be added after MCX Futures.")
     st.stop()
 
-st_autorefresh(interval=60_000, key="nifty_direction_levels_refresh")
+st_autorefresh(interval=90_000, key="nifty_direction_levels_refresh")
 if not client_id or not access_token:
     st.info("Enter your Dhan Client ID and access token in the sidebar, or configure DHAN_CLIENT_ID and DHAN_ACCESS_TOKEN in Streamlit Secrets.")
     st.stop()
@@ -86,9 +86,26 @@ try:
         st.error("No upcoming NIFTY expiry was returned by Dhan.")
         st.stop()
     expiry = expiries[0]
-    with st.spinner("Reading option-chain OI and NIFTY price data…"):
-        chain_data = client.option_chain(expiry)
-        candle_payload = client.nifty_intraday(interval="1", lookback_days=5)
+    data_key = "nifty_market_data_" + client_id + "_" + expiry
+    fetched_at_key = data_key + "_fetched_at"
+    cached = st.session_state.get(data_key)
+    fetched_at = st.session_state.get(fetched_at_key)
+    cache_age = (datetime.now() - fetched_at).total_seconds() if fetched_at else None
+    should_fetch = cached is None or cache_age is None or cache_age >= 90
+    if should_fetch:
+        with st.spinner("Reading option-chain OI and NIFTY price data…"):
+            try:
+                fresh_chain = client.option_chain(expiry)
+                fresh_candles = client.nifty_intraday(interval="1", lookback_days=5)
+                cached = (fresh_chain, fresh_candles)
+                st.session_state[data_key] = cached
+                st.session_state[fetched_at_key] = datetime.now()
+            except DhanAPIError as api_exc:
+                if "429" in str(api_exc) and cached is not None:
+                    st.warning("Dhan rate limit reached. Showing the last successful snapshot. Please wait before refreshing again.")
+                else:
+                    raise
+    chain_data, candle_payload = cached
     chain = normalize_chain(chain_data)
     spot = float(chain_data.get("last_price") or 0)
     if spot <= 0:
@@ -119,7 +136,7 @@ try:
         direction = "MIXED"
         explanation = "OI and price action do not agree. Avoid forcing a directional view."
 
-    st.caption("Weekly expiry: " + expiry + " · Updated: " + datetime.now().strftime("%d %b %Y, %H:%M:%S") + " · Refresh: 60 seconds")
+    st.caption("Weekly expiry: " + expiry + " · Updated: " + datetime.now().strftime("%d %b %Y, %H:%M:%S") + " · Refresh: 90 seconds")
     a, b, c, d = st.columns(4)
     a.metric("NIFTY spot", format(spot, ",.2f"))
     b.metric("Combined direction", direction)
