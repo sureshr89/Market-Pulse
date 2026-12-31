@@ -19,16 +19,46 @@ st.markdown("""
 st.markdown('<div class="mp-hero"><div class="mp-title">📊 Market Pulse</div><div class="mp-sub">Indian markets · OI, price action and trade levels</div></div>', unsafe_allow_html=True)
 
 def candles_frame(payload):
-    required = ["timestamp", "open", "high", "low", "close"]
-    if not isinstance(payload, dict) or any(k not in payload for k in required):
-        raise ValueError("Dhan returned an unexpected NIFTY candle response.")
-    frame = pd.DataFrame({k: payload[k] for k in required})
-    frame["time"] = pd.to_datetime(frame["timestamp"], unit="s", errors="coerce")
+    if not isinstance(payload, dict):
+        raise ValueError("Dhan candle response is not an object.")
+
+    # Dhan chart APIs return parallel OHLC arrays. Accept both documented
+    # timestamp and SDK-style start_time field names.
+    timestamp_key = "timestamp" if "timestamp" in payload else "start_time"
+    required = [timestamp_key, "open", "high", "low", "close"]
+    missing = [key for key in required if key not in payload]
+    if missing:
+        available = ", ".join(str(k) for k in payload.keys())
+        raise ValueError(
+            "Dhan candle response is missing " + ", ".join(missing)
+            + ". Fields received: " + (available or "none")
+        )
+
+    lengths = [len(payload[k]) for k in required if hasattr(payload[k], "__len__")]
+    if len(lengths) != len(required) or not lengths or min(lengths) == 0:
+        raise ValueError("Dhan returned empty or invalid candle arrays.")
+    if len(set(lengths)) != 1:
+        raise ValueError("Dhan candle arrays have mismatched lengths.")
+
+    frame = pd.DataFrame({
+        "timestamp": payload[timestamp_key],
+        "open": payload["open"],
+        "high": payload["high"],
+        "low": payload["low"],
+        "close": payload["close"],
+    })
+    numeric_ts = pd.to_numeric(frame["timestamp"], errors="coerce")
+    if numeric_ts.notna().all():
+        # Dhan timestamps are seconds from 1980-01-01, not Unix epoch.
+        frame["time"] = pd.to_datetime(
+            numeric_ts, unit="s", origin="1980-01-01", errors="coerce"
+        )
+    else:
+        frame["time"] = pd.to_datetime(frame["timestamp"], errors="coerce")
     frame = frame.dropna(subset=["time"]).set_index("time").sort_index()
     for col in ["open", "high", "low", "close"]:
         frame[col] = pd.to_numeric(frame[col], errors="coerce")
     return frame.dropna(subset=["open", "high", "low", "close"])
-
 def analyse_price(frame):
     d = frame.copy()
     d["ema20"] = d.close.ewm(span=20, adjust=False).mean()
