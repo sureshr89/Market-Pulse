@@ -17,8 +17,12 @@ st.caption("DhanHQ market data • Price action • OI • Volume • Dynamic su
 
 with st.sidebar:
     st.header("Dhan connection")
-    default_id = st.secrets.get("DHAN_CLIENT_ID", "") if hasattr(st, "secrets") else ""
-    default_token = st.secrets.get("DHAN_ACCESS_TOKEN", "") if hasattr(st, "secrets") else ""
+    default_id, default_token = "", ""
+    try:
+        default_id = st.secrets.get("DHAN_CLIENT_ID", "")
+        default_token = st.secrets.get("DHAN_ACCESS_TOKEN", "")
+    except Exception:
+        pass
     client_id = st.text_input("Dhan Client ID", value=default_id)
     token = st.text_input("Dhan Access Token", value=default_token, type="password")
     st.caption("Credentials are used for this session only unless configured in Streamlit Secrets.")
