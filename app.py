@@ -72,7 +72,7 @@ try:
     prev=float(d.close.iloc[-2]) if len(d)>1 else float(last.close)
     change=ltp-prev
     pct=change/prev*100 if prev else 0
-    zones=confluence_zones(d)
+    zones=confluence_zones(d,current_price=ltp)
     plan=trade_playbook(d,zones,ltp)
     support,resistance=plan["support"],plan["resistance"]
     oi_now=quote.get("oi")
