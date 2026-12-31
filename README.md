@@ -9,6 +9,8 @@ Read-only market analytics dashboard for NSE indices, NSE equities, NSE futures,
 - Candlesticks, volume, EMA 9/20/50/200, VWAP, RSI, MACD and ATR.
 - Heuristic dynamic support/resistance zones combining confirmed swing points, pivot references, VWAP and candle-volume price nodes.
 - Futures price/OI interpretation: long buildup, short buildup, short covering and long unwinding.
+- Manual refresh fetches a fresh Dhan snapshot and recalculates nearest support/resistance zones.
+- Conditional playbook for support bounce buys, resistance rejection sells, breakouts and breakdowns, with trigger, entry condition, stop reference and next-zone target where available.
 - CSV export and configurable polling refresh.
 
 ## Run locally
@@ -37,7 +39,8 @@ Dhan access tokens have limited validity and must be renewed according to Dhan's
 Enter the exact Dhan Security ID and choose the matching exchange segment and instrument type. Use Dhan's current security master for contracts and expiries; do not assume an ID remains valid for a rolled futures contract.
 
 ## Important limitations / next development phase
-- The current support/resistance score is a transparent heuristic, not a statistical probability. The volume-at-price feature is an OHLCV candle-bin approximation, not tick-by-tick volume profile.
+- The support/resistance score is a transparent heuristic, not a statistical probability or guarantee. Zones use confirmed swing points, prior-session pivots when enough timestamped history exists, session VWAP and candle-volume price nodes. The volume-at-price feature is an OHLCV candle-bin approximation, not tick-by-tick volume profile.
+- Buy/sell playbook items are conditional scenarios. They require completed-candle confirmation and user risk checks; they are not automatic orders or personalised investment advice.
 - Option-chain strike-level PCR, max pain, CE/PE OI walls, Greeks, IV and OI-change history need a dedicated option-chain module with underlying/expiry resolution and data validation.
 - MCX and F&O symbol resolution should use the current Dhan security master rather than hardcoded contract IDs.
 - This initial version uses REST polling. For lower-latency live streaming, implement Dhan market-feed WebSocket ingestion with reconnect, heartbeat, stale-data detection and a controlled cache.
