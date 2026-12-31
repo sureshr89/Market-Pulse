@@ -6,15 +6,31 @@ from datetime import datetime
 from dhan_client import DhanClient, DhanAPIError
 from market_engine import enrich, confluence_zones, futures_positioning, trade_playbook
 
-st.set_page_config(page_title="Market Pulse | Personal Pro", page_icon="📈", layout="wide")
+st.set_page_config(page_title="Market Pulse | Live Trading Dashboard", page_icon="📈", layout="wide")
 st.markdown("""
 <style>
-.block-container{padding-top:1.2rem;max-width:1600px}
-[data-testid="stMetric"]{background:rgba(128,128,128,.08);padding:12px;border-radius:10px}
+.block-container{padding-top:1rem;max-width:1800px}
+[data-testid="stMetric"]{background:linear-gradient(145deg,rgba(20,42,62,.72),rgba(10,22,36,.78));border:1px solid rgba(80,150,190,.22);padding:13px 15px;border-radius:12px}
+[data-testid="stMetricLabel"]{color:#9fb4c8}
+[data-testid="stMetricValue"]{font-weight:750}
+.stTabs [data-baseweb="tab-list"]{gap:8px}
+.stTabs [data-baseweb="tab"]{background:rgba(30,55,78,.45);border-radius:8px 8px 0 0;padding:10px 16px}
+.mp-hero{background:linear-gradient(110deg,#071b2b,#102b40 60%,#0a1b2c);border:1px solid #1e4965;border-radius:14px;padding:18px 20px;margin:8px 0 16px}
+.mp-kicker{color:#77b9df;font-size:12px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase}
+.mp-title{font-size:25px;font-weight:800;color:#f3f8fc;margin:4px 0}
+.mp-sub{color:#a8bdcf;font-size:13px}
+.mp-panel{background:rgba(15,35,52,.72);border:1px solid rgba(85,140,175,.25);border-radius:12px;padding:14px 16px;min-height:130px}
+.mp-green{color:#35d48a;font-weight:750}.mp-red{color:#ff727b;font-weight:750}.mp-amber{color:#f4c56a;font-weight:750}
+div[data-testid="stDataFrame"]{border:1px solid rgba(85,140,175,.2);border-radius:10px}
 </style>
 """, unsafe_allow_html=True)
-st.title("📈 Market Pulse — Personal Trading Workstation")
-st.caption("DhanHQ • Live-refresh snapshots • OI • Price action • Dynamic support/resistance • Conditional trade plans")
+st.markdown("""
+<div class="mp-hero">
+  <div class="mp-kicker">DhanHQ · Personal market intelligence</div>
+  <div class="mp-title">📈 Market Pulse</div>
+  <div class="mp-sub">Live market snapshot · Price action · OI context · Dynamic levels · Conditional trade plans</div>
+</div>
+""", unsafe_allow_html=True)
 
 with st.sidebar:
     st.header("Dhan connection")
@@ -85,7 +101,28 @@ try:
     f.metric("ATR (14)",f"{last.atr:,.2f}" if pd.notna(last.atr) else "N/A")
     st.caption(f"Data fetched: {cached['fetched_at']:%d %b %Y, %H:%M:%S} • Refresh fetches new candles and recalculates all levels.")
 
-    tab1,tab2,tab3=st.tabs(["🎯 Action plan & levels","📊 Chart & indicators","🧭 OI / derivatives"])
+    # Descriptive market regime; this is context, not a predictive signal.
+    ema_fast=float(last.ema_20) if pd.notna(last.ema_20) else float(last.close)
+    ema_slow=float(last.ema_50) if pd.notna(last.ema_50) else float(last.close)
+    rsi_value=float(last.rsi) if pd.notna(last.rsi) else 50.0
+    if float(last.close)>ema_fast and ema_fast>ema_slow and rsi_value>=52:
+        regime,regime_class,action_hint="Bullish bias","mp-green","Look for confirmed pullbacks or breakouts"
+    elif float(last.close)<ema_fast and ema_fast<ema_slow and rsi_value<=48:
+        regime,regime_class,action_hint="Bearish bias","mp-red","Look for confirmed rallies failing or breakdowns"
+    else:
+        regime,regime_class,action_hint="Mixed / sideways","mp-amber","Wait for a cleaner setup; avoid forcing a trade"
+    st.markdown(f"""
+    <div class="mp-panel">
+      <div class="mp-kicker">Market action centre · selected instrument</div>
+      <div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin-top:7px">
+        <div style="font-size:23px;font-weight:800" class="{regime_class}">{regime}</div>
+        <div style="color:#d7e5ef">{action_hint}</div>
+      </div>
+      <div class="mp-sub" style="margin-top:8px">Trend context: price {('above' if float(last.close)>ema_fast else 'below')} EMA 20 · RSI {rsi_value:.1f} · Refresh: {auto_refresh}</div>
+    </div>
+    """, unsafe_allow_html=True)
+
+    tab1,tab2,tab3=st.tabs(["🎯 Action Centre & Levels","📊 Chart & Indicators","🧭 OI / Derivatives"])
     with tab1:
         st.subheader("Nearest live support and resistance")
         left,right=st.columns(2)
@@ -102,8 +139,8 @@ try:
                 st.caption(resistance["sources"])
             else: st.info("No reliable resistance above current price in the loaded sample.")
         st.metric("Trend filter",plan["trend"])
-        st.subheader("What to do when price reaches a level")
-        st.warning("These are conditional setups, not instant buy/sell calls. Wait for the candle-close trigger; do not enter merely because price touches a zone.")
+        st.subheader("Trade playbook · what to do next")
+        st.warning("Conditional setups only. Wait for the completed-candle trigger; a level touch alone is not an entry signal.")
         for item in plan["scenarios"]:
             with st.expander(item["title"],expanded=False):
                 st.write(f"**Status:** {item['status']}")
@@ -139,6 +176,9 @@ try:
     with tab3:
         st.subheader("Futures price / OI interpretation")
         st.info(futures_positioning(d))
+        st.subheader("Options contract selector")
+        st.warning("Exact CE/PE contract recommendations are not enabled yet. This build does not have live strike-wise option-chain data, IV, Greeks, expiry liquidity or bid/ask analysis, so it will not invent an option contract.")
+        st.caption("Next integration: Dhan option-chain feed → expiry and strike scan → liquidity/IV/Greeks filters → conditional premium entry, stop and target.")
         if "oi" in d and d.oi.notna().any():
             figoi=go.Figure(go.Scatter(x=d.index,y=d.oi,name="Open Interest",mode="lines"))
             figoi.update_layout(template="plotly_dark",height=350)
