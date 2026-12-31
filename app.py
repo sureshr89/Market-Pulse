@@ -32,7 +32,7 @@ def candles_frame(payload):
 def analyse_price(frame):
     d = frame.copy()
     d["ema20"] = d.close.ewm(span=20, adjust=False).mean()
-    d["ema50"] = d.close.ewm(span=50, adjust=False).mean()
+    d["ema50"] = d.close.ewm(span=50, adjust=False).mean()\n    d["swing_high"] = d.high.rolling(30, min_periods=10).max().shift(1)\n    d["swing_low"] = d.low.rolling(30, min_periods=10).min().shift(1)
     d["swing_high"] = d.high.rolling(30, min_periods=10).max().shift(1)
     d["swing_low"] = d.low.rolling(30, min_periods=10).min().shift(1)
     last = d.iloc[-1]
