@@ -92,11 +92,95 @@ with st.sidebar:
     st.caption("NIFTY 50 · nearest weekly expiry · 5-minute price data · 90-second refresh")
     refresh_now = st.button("↻ Refresh analysis now", type="primary", use_container_width=True)
 
-if section != "1. NIFTY 50 Options":
-    if section == "2. MCX Futures":
-        st.info("MCX Futures is the second section. Its instrument selection, futures data, OI and swing-analysis engine will be added after NIFTY 50 Options is verified.")
-    else:
-        st.info("NSE Stocks is the third section and will be added after MCX Futures.")
+if section == "2. MCX Futures":
+    st_autorefresh(interval=90_000, key="mcx_futures_refresh")
+    st.caption("MCX Futures · active contracts · 5-minute price and OI data · 90-second refresh")
+    if not client_id or not access_token:
+        st.info("Enter your Dhan Client ID and access token in the sidebar, or configure Streamlit Secrets.")
+        st.stop()
+    try:
+        client = DhanOIClient(client_id, access_token)
+        master_key = "mcx_master_" + client_id
+        master_time_key = master_key + "_time"
+        master_time = st.session_state.get(master_time_key)
+        if master_key not in st.session_state or not master_time or (datetime.now() - master_time).total_seconds() > 3600:
+            with st.spinner("Loading current MCX futures contracts…"):
+                st.session_state[master_key] = client.mcx_futures_list()
+                st.session_state[master_time_key] = datetime.now()
+        contracts = st.session_state[master_key]
+        if contracts.empty:
+            st.warning("No active MCX futures contracts were found in Dhan's instrument master.")
+            st.stop()
+        labels = contracts["label"].astype(str).tolist()
+        selected_label = st.selectbox("Select MCX futures contract", labels)
+        selected = contracts[contracts["label"].astype(str) == selected_label].iloc[0]
+        contract_id = str(selected["security_id"])
+        st.caption("Contract: " + str(selected["SEM_TRADING_SYMBOL"]) + " · Expiry: " + selected["expiry_date"].strftime("%d %b %Y"))
+        cache_key = "mcx_data_" + client_id + "_" + contract_id
+        time_key = cache_key + "_time"
+        cached = st.session_state.get(cache_key)
+        cached_time = st.session_state.get(time_key)
+        age = (datetime.now() - cached_time).total_seconds() if cached_time else None
+        if cached is None or age is None or age >= 90:
+            with st.spinner("Loading five-minute MCX price and OI candles…"):
+                fresh = client.mcx_intraday(contract_id, interval="5", lookback_days=5)
+                st.session_state[cache_key] = fresh
+                st.session_state[time_key] = datetime.now()
+                cached = fresh
+        mcx_frame = candles_frame(cached)
+        if mcx_frame.empty:
+            raise ValueError("Dhan returned no MCX futures candles for this contract.")
+        price_data, price_bias = analyse_price(mcx_frame)
+        last = price_data.iloc[-1]
+        latest_oi = None
+        oi_change = None
+        if "open_interest" in cached and len(cached["open_interest"]) == len(mcx_frame):
+            oi_values = pd.to_numeric(pd.Series(cached["open_interest"]), errors="coerce").dropna()
+            if not oi_values.empty:
+                latest_oi = float(oi_values.iloc[-1])
+                oi_change = float(oi_values.iloc[-1] - oi_values.iloc[-2]) if len(oi_values) > 1 else None
+        if price_bias == "Bullish" and oi_change is not None and oi_change > 0:
+            mcx_direction = "BULLISH"
+            mcx_reason = "Price trend is bullish and futures OI is increasing (long build-up is a possible interpretation)."
+        elif price_bias == "Bearish" and oi_change is not None and oi_change > 0:
+            mcx_direction = "BEARISH"
+            mcx_reason = "Price trend is bearish and futures OI is increasing (short build-up is a possible interpretation)."
+        elif price_bias == "Bullish" and oi_change is not None and oi_change < 0:
+            mcx_direction = "MIXED"
+            mcx_reason = "Price is rising while OI is falling; possible short covering, not confirmed fresh longs."
+        elif price_bias == "Bearish" and oi_change is not None and oi_change < 0:
+            mcx_direction = "MIXED"
+            mcx_reason = "Price is falling while OI is falling; possible long unwinding, not confirmed fresh shorts."
+        else:
+            mcx_direction = "NEUTRAL / MIXED"
+            mcx_reason = "Price trend and OI do not provide a clear combined directional signal."
+        a, b, c, d = st.columns(4)
+        a.metric("Last price", format(float(last.close), ",.2f"))
+        b.metric("Combined direction", mcx_direction)
+        c.metric("Latest futures OI", format(latest_oi, ",.0f") if latest_oi is not None else "N/A")
+        d.metric("Latest OI change", format(oi_change, "+,.0f") if oi_change is not None else "N/A")
+        st.subheader("Market direction")
+        st.write(mcx_reason)
+        st.caption("Price-action view: " + price_bias + " · EMA 20/50 and rolling 30-bar levels on five-minute candles.")
+        st.subheader("Price-action levels")
+        p, q = st.columns(2)
+        p.metric("Previous 30-bar high", format(float(last.swing_high), ",.2f") if pd.notna(last.swing_high) else "N/A")
+        q.metric("Previous 30-bar low", format(float(last.swing_low), ",.2f") if pd.notna(last.swing_low) else "N/A")
+        with st.expander("Detailed MCX futures data · OHLC, volume and OI", expanded=False):
+            detail = mcx_frame.copy()
+            if "open_interest" in cached and len(cached["open_interest"]) == len(detail):
+                detail["open_interest"] = cached["open_interest"]
+            if "volume" in cached and len(cached["volume"]) == len(detail):
+                detail["volume"] = cached["volume"]
+            st.dataframe(detail.tail(150).reset_index(), use_container_width=True, hide_index=True)
+    except DhanAPIError as exc:
+        st.error("Dhan API error: " + str(exc))
+    except Exception as exc:
+        st.error("MCX analysis error: " + str(exc))
+    st.stop()
+
+if section == "3. NSE Stocks":
+    st.info("NSE Stocks is the third section and will be added after MCX Futures is verified.")
     st.stop()
 
 st_autorefresh(interval=90_000, key="nifty_direction_levels_refresh")
