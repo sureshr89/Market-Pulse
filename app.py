@@ -43,7 +43,7 @@ if not client_id or not access_token:
 try:
     client = DhanOIClient(client_id, access_token)
     expiry_key = f"nifty_expiries_{client_id}"
-    if refresh_now or expiry_key not in st.session_state:
+    if expiry_key not in st.session_state:
         with st.spinner("Loading available NIFTY expiries…"):
             st.session_state[expiry_key] = client.expiry_list()
     today = date.today().isoformat()
